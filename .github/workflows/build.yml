@@ -12,4 +12,8 @@ jobs:
     uses: mikopbx/.github-workflows/.github/workflows/extension-publish.yml@master
     with:
       initial_version: "1.7"
+      # Runs before the "Create module package" step; the module is checked out to ./module.
+      # The Tinkoff VoiceKit sources are only needed to rebuild bin/recognize, not at runtime.
+      custom_build_steps: |
+        rm -rf module/tinkoff-voicekit-examples
     secrets: inherit
