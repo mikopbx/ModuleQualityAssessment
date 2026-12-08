@@ -60,6 +60,8 @@ var ModuleQualityAssessment = {
       onChange: window[className].onChangeSettings
     });
     window[className].$dropDowns.dropdown();
+    $('#ttsEngine').closest('.ui.dropdown').dropdown('setting', 'onChange', window[className].onChangeEngine);
+    window[className].onChangeEngine();
     window[className].checkStatusToggle();
     window.addEventListener('ModuleStatusChanged', window[className].checkStatusToggle);
     window[className].initializeForm();
@@ -75,6 +77,12 @@ var ModuleQualityAssessment = {
         window[className].initTable(tableName, result['data'][key]);
       }
     });
+  },
+  onChangeEngine: function onChangeEngine() {
+    var engine = $('#ttsEngine').val();
+    $('.yandex-key-field').toggle(engine === 'Yandex');
+    $('.yandex-stt-field').toggle(engine === 'Yandex');
+    $('.tinkoff-key-field').toggle(engine === 'Tinkoff');
   },
   onChangeSettings: function onChangeSettings() {
     if ($('#useTts').parent().checkbox('is checked')) {

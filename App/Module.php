@@ -34,7 +34,7 @@ class Module implements ModuleDefinitionInterface
      *
      * @param \Phalcon\Di\DiInterface $container
      */
-    public function registerAutoloaders(DiInterface $container = null){
+    public function registerAutoloaders(?DiInterface $container = null){
 
     }
 
@@ -53,7 +53,7 @@ class Module implements ModuleDefinitionInterface
             $eventManager = new Manager();
 
             $dispatcher->setEventsManager($eventManager);
-            $dispatcher->setDefaultNamespace('Modules\ModuleUsersUI\App\Controllers\\');
+            $dispatcher->setDefaultNamespace('Modules\ModuleQualityAssessment\App\Controllers\\');
             return $dispatcher;
         });
     }

@@ -64,6 +64,8 @@ const ModuleQualityAssessment = {
 			onChange: window[className].onChangeSettings
 		});
 		window[className].$dropDowns.dropdown();
+		$('#ttsEngine').closest('.ui.dropdown').dropdown('setting', 'onChange', window[className].onChangeEngine);
+		window[className].onChangeEngine();
 		window[className].checkStatusToggle();
 		window.addEventListener('ModuleStatusChanged', window[className].checkStatusToggle);
 		window[className].initializeForm();
@@ -77,6 +79,15 @@ const ModuleQualityAssessment = {
 				window[className].initTable(tableName, result['data'][key]);
 			}
 		});
+	},
+	/**
+	 * Показывает поля выбранного сервиса распознавания независимо от синтеза речи.
+	 */
+	onChangeEngine(){
+		const engine = $('#ttsEngine').val();
+		$('.yandex-key-field').toggle(engine === 'Yandex');
+		$('.yandex-stt-field').toggle(engine === 'Yandex');
+		$('.tinkoff-key-field').toggle(engine === 'Tinkoff');
 	},
 	onChangeSettings(){
 		if ($('#useTts').parent().checkbox('is checked')) {

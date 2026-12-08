@@ -49,19 +49,19 @@
           <label>{{ t._('module_quality_ttsEngine') }}</label>
           {{ form.render('ttsEngine') }}
       </div>
-      <div class="ten wide field">
+      <div class="ten wide field yandex-key-field">
           <label >{{ t._('module_quality_yandexApiKey') }}</label>
           {{ form.render('yandexApiKey') }}
       </div>
-      <div class="ten wide field">
+      <div class="ten wide field yandex-stt-field">
           <label >{{ t._('module_quality_yandexFolderId') }}</label>
           {{ form.render('yandexFolderId') }}
       </div>
-      <div class="ten wide field">
+      <div class="ten wide field tinkoff-key-field">
           <label >{{ t._('module_quality_tinkoffApiKey') }}</label>
           {{ form.render('tinkoffApiKey') }}
       </div>
-      <div class="ten wide field">
+      <div class="ten wide field tinkoff-key-field">
           <label >{{ t._('module_quality_tinkoffSecretKey') }}</label>
           {{ form.render('tinkoffSecretKey') }}
       </div>

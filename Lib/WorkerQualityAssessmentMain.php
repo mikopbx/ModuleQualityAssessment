@@ -58,6 +58,9 @@ class WorkerQualityAssessmentMain extends WorkerBase
     public function beanstalkCallback(BeanstalkClient $message): void
     {
         $receivedMessage = json_decode($message->getBody(), true);
+        if (!is_array($receivedMessage)) {
+            return;
+        }
         $this->templateMain->processBeanstalkMessage($receivedMessage);
     }
 }

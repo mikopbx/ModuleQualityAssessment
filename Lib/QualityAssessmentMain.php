@@ -21,7 +21,6 @@ namespace Modules\ModuleQualityAssessment\Lib;
 
 
 use MikoPBX\Core\System\Processes;
-use MikoPBX\Core\Workers\Cron\WorkerSafeScriptsCore;
 use MikoPBX\Modules\PbxExtensionBase;
 use MikoPBX\Modules\PbxExtensionUtils;
 use MikoPBX\PBXCoreREST\Lib\PBXApiResult;
@@ -77,18 +76,11 @@ class QualityAssessmentMain extends PbxExtensionBase
         $configClass      = new QualityAssessmentConf();
         $workersToRestart = $configClass->getModuleWorkers();
 
-        if ($restart) {
-            foreach ($workersToRestart as $moduleWorker) {
+        // Instantiating WorkerSafeScriptsCore here would overwrite the real worker's PID file,
+        // so without $restart only the workers that are not running are started.
+        foreach ($workersToRestart as $moduleWorker) {
+            if ($restart || Processes::getPidOfProcess($moduleWorker['worker']) === '') {
                 Processes::processPHPWorker($moduleWorker['worker']);
-            }
-        } else {
-            $safeScript = new WorkerSafeScriptsCore();
-            foreach ($workersToRestart as $moduleWorker) {
-                if ($moduleWorker['type'] === WorkerSafeScriptsCore::CHECK_BY_AMI) {
-                    $safeScript->checkWorkerAMI($moduleWorker['worker']);
-                } else {
-                    $safeScript->checkWorkerBeanstalk($moduleWorker['worker']);
-                }
             }
         }
     }

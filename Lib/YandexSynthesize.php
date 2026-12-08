@@ -75,6 +75,9 @@ class YandexSynthesize
         ];
 
         $fp   = fopen($fullFileNameFromService, 'wb');
+        if ($fp === false) {
+            return null;
+        }
         $curl = curl_init();
         curl_setopt($curl, CURLOPT_HTTPHEADER, ["Authorization: Api-Key ".$this->apiKey]);
         curl_setopt($curl, CURLOPT_FILE, $fp);
@@ -84,7 +87,10 @@ class YandexSynthesize
         curl_setopt($curl, CURLOPT_URL, 'https://tts.api.cloud.yandex.net/speech/v1/tts:synthesize');
         curl_exec($curl);
         $http_code = (int)curl_getinfo($curl, CURLINFO_HTTP_CODE);
-        curl_close($curl);
+        if (PHP_VERSION_ID < 80000) {
+            // Since PHP 8.0 the handle is an object freed automatically; curl_close() is deprecated in 8.5.
+            curl_close($curl);
+        }
         fclose($fp);
         if (200 === $http_code && file_exists($fullFileNameFromService) && filesize($fullFileNameFromService) > 0) {
             $soxPath = Util::which('sox');

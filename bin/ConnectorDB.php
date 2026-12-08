@@ -30,6 +30,16 @@ require_once 'Globals.php';
 
 class ConnectorDB extends WorkerBase
 {
+    /**
+     * Methods that may be called over the Beanstalk RPC (see invoke()).
+     */
+    private const RPC_METHODS = ['getSettings', 'getResults', 'saveQuality'];
+
+    /**
+     * QuestionResults fields that saveQuality() accepts.
+     */
+    private const RESULT_FIELDS = ['quality', 'f_num', 'filename', 'linkedid', 'callerid', 'changeTime'];
+
     private Logger $logger;
 
     /**
@@ -62,16 +72,22 @@ class ConnectorDB extends WorkerBase
         }catch (\Throwable $e){
             return;
         }
-        if($data['action'] === 'invoke'){
-            $res_data = [];
-            $funcName = $data['function']??'';
-            if(method_exists($this, $funcName)){
-                if(count($data['args']) === 0){
-                    $res_data = $this->$funcName();
-                }else{
-                    $res_data = $this->$funcName(...$data['args']??[]);
+        if(($data['action']??'') === 'invoke'){
+            $res_data = serialize([]);
+            $funcName = (string)($data['function']??'');
+            $args     = $data['args']??[];
+            if(!is_array($args)){
+                $args = [];
+            }
+            if(in_array($funcName, self::RPC_METHODS, true)){
+                try {
+                    $res_data = serialize($this->$funcName(...array_values($args)));
+                } catch (\Throwable $e) {
+                    // Always answer below, so the caller does not wait for the timeout.
+                    if (isset($this->logger)) {
+                        $this->logger->writeError("RPC $funcName failed: ".$e->getMessage());
+                    }
                 }
-                $res_data = serialize($res_data);
             }
             if(isset($data['need-ret'])){
                 $tube->reply($res_data);
@@ -86,9 +102,14 @@ class ConnectorDB extends WorkerBase
      */
     public function saveQuality($result):void
     {
+        if (!is_array($result)) {
+            return;
+        }
         $qResult = new QuestionResults();
-        foreach ($result as $key => $value){
-            $qResult->writeAttribute($key, $value);
+        foreach (self::RESULT_FIELDS as $key){
+            if (array_key_exists($key, $result)) {
+                $qResult->writeAttribute($key, $result[$key]);
+            }
         }
         $qResult->save();
     }
@@ -120,9 +141,10 @@ class ConnectorDB extends WorkerBase
      * @param string $function
      * @param array $args
      * @param bool $retVal
+     * @param int $timeout Seconds to wait for the answer when $retVal is true.
      * @return array|bool|mixed
      */
-    public static function invoke(string $function, array $args = [], bool $retVal = true){
+    public static function invoke(string $function, array $args = [], bool $retVal = true, int $timeout = 20){
         $req = [
             'action'   => 'invoke',
             'function' => $function,
@@ -132,10 +154,14 @@ class ConnectorDB extends WorkerBase
         try {
             if($retVal){
                 $req['need-ret'] = true;
-                $result = $client->request(json_encode($req, JSON_THROW_ON_ERROR), 20);
+                $result = $client->request(json_encode($req, JSON_THROW_ON_ERROR), $timeout);
             }else{
                 $client->publish(json_encode($req, JSON_THROW_ON_ERROR));
                 return true;
+            }
+            if (!is_string($result) || $result === '') {
+                // Timeout or no answer from the worker.
+                return [];
             }
             $object = unserialize($result, ['allowed_classes' => [PBXApiResult::class]]);
         } catch (\Throwable $e) {
