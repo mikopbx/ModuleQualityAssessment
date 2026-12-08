@@ -2,53 +2,64 @@
 
 `GET /pbxcore/api/module-quality-assessment/v1/results/{changeTime}` возвращает оценки, сохранённые модулем `ModuleQualityAssessment`. Метод и ответ одинаковы на обеих АТС, отличается только авторизация.
 
-Примеры рассчитаны на Bash, `curl` и `jq`; замените `pbx.example.com` на адрес своей АТС. Пароль запрашивается скрыто и не попадает в историю команд.
+Во всех примерах замените `pbx.example.com` на адрес своей АТС, а `ПАРОЛЬ` — на пароль веб-интерфейса.
 
 ## MikoPBX 2026.10 и новее
 
 Авторизация — заголовок `Authorization: Bearer <accessToken>`. Токен выдаёт API ядра v3, поэтому в адресе входа стоит `v3`, а в адресе метода модуля — `v1`.
 
+1. Получите токен:
+
 ```bash
-(
-  set -eo pipefail
-  PBX=https://pbx.example.com
-  JAR=$(mktemp); trap 'rm -f "$JAR"' EXIT
-  read -rsp 'Пароль веб-интерфейса АТС: ' PASS; echo
-  TOKEN=$(printf '%s' "$PASS" | jq -Rs '{login:"admin",password:.}' |
-    curl -fsS -c "$JAR" -H 'Content-Type: application/json' --data-binary @- \
-      "$PBX/pbxcore/api/v3/auth:login" | jq -er '.data.accessToken | strings | select(length > 0)')
-  unset PASS
-  curl -fsS -H "Authorization: Bearer $TOKEN" \
-    "$PBX/pbxcore/api/module-quality-assessment/v1/results/1700000000"
-)
+curl -X POST 'https://pbx.example.com/pbxcore/api/v3/auth:login' \
+  -H 'Content-Type: application/json' \
+  --data '{"login":"admin","password":"ПАРОЛЬ"}'
 ```
 
-- Токен действует около 15 минут (`expiresIn` = 900 секунд). Получив 401, повторите вход.
-- При входе cookie `refreshToken` сохраняется в `$JAR`. Запрос `POST $PBX/pbxcore/api/v3/auth:refresh` с этим cookie выдаёт новый токен. Сам cookie запросы не авторизует, заголовок нужен всегда.
-- Для постоянной интеграции в ядре есть API-ключи (страница `/admin-cabinet/api-keys`). Ключ передаётся тем же заголовком `Bearer`. Ключ с полными правами пропускается к любому методу; доступ ключа с ограниченными правами к этому методу модуля не проверялся.
+Ответ (сокращённо):
+
+```json
+{
+    "result": true,
+    "data": {
+        "accessToken": "eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9...",
+        "tokenType": "Bearer",
+        "expiresIn": 900,
+        "login": "admin"
+    }
+}
+```
+
+2. Возьмите значение `data.accessToken` и подставьте его в заголовок следующего запроса:
+
+```bash
+curl 'https://pbx.example.com/pbxcore/api/module-quality-assessment/v1/results/1700000000' \
+  -H 'Authorization: Bearer eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9...'
+```
+
+Токен действует 15 минут (`expiresIn` — в секундах). Получив 401, запросите новый токен. Для постоянной интеграции в ядре есть API-ключи (страница `/admin-cabinet/api-keys`): ключ передаётся тем же заголовком `Bearer`.
 
 ## MikoPBX 2024.1
 
-Здесь REST API авторизуется cookie сессии веб-интерфейса, Bearer-токенов ядро не принимает. Ключ `-k` в командах отключает проверку сертификата: он нужен для самоподписанного сертификата АТС, с доверенным сертификатом его лучше убрать.
+Bearer-токенов ядро не принимает, авторизация — cookie сессии веб-интерфейса.
+
+1. Войдите и сохраните cookie в файл `cookies.txt`:
 
 ```bash
-(
-  set -eo pipefail
-  PBX=https://pbx.example.com
-  JAR=$(mktemp); trap 'rm -f "$JAR"' EXIT
-  read -rsp 'Пароль веб-интерфейса АТС: ' PASS; echo
-  printf '%s' "$PASS" | curl -fsSk -c "$JAR" \
-    -H 'X-Requested-With: XMLHttpRequest' \
-    --data-urlencode 'login=admin' --data-urlencode 'password@-' \
-    "$PBX/admin-cabinet/session/start" | jq -e '.success == true' >/dev/null
-  unset PASS
-  curl -fsSk -b "$JAR" "$PBX/pbxcore/api/module-quality-assessment/v1/results/1700000000"
-)
+curl -k -c cookies.txt 'https://pbx.example.com/admin-cabinet/session/start' \
+  -H 'X-Requested-With: XMLHttpRequest' \
+  --data 'login=admin&password=ПАРОЛЬ'
 ```
 
-- Вход всегда отвечает HTTP 200, результат — в поле `success`.
-- Заголовок `X-Requested-With: XMLHttpRequest` обязателен: без него ответ не JSON.
-- Сессия живёт 3600 секунд, затем вход нужно повторить.
+В ответе должно быть `"success":true`. Заголовок `X-Requested-With` обязателен.
+
+2. Выполните запрос с сохранённым cookie:
+
+```bash
+curl -k -b cookies.txt 'https://pbx.example.com/pbxcore/api/module-quality-assessment/v1/results/1700000000'
+```
+
+Сессия живёт час. Ключ `-k` нужен для самоподписанного сертификата АТС. Если в пароле есть символы `&`, `+` или `%`, передайте его через `--data-urlencode 'password=ПАРОЛЬ'`.
 
 ## Параметр и ответ (обе версии)
 
